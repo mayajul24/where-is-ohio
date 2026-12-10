@@ -1,0 +1,11 @@
+import fs from 'fs';
+import {createRequire} from 'module';
+const require=createRequire('/tmp/map/package.json');
+const topo=require('topojson-client'); const d3=require('d3-geo');
+const us=JSON.parse(fs.readFileSync('/tmp/map/node_modules/us-atlas/states-albers-10m.json'));
+const fc=topo.feature(us,us.objects.states);
+const p=d3.geoPath().digits(1);
+const out=fc.features.filter(f=>+f.id<=56&&f.id!=='11').map(f=>({id:f.id,n:f.properties.name,d:p(f),c:p.centroid(f).map(v=>+v.toFixed(0)),a:Math.round(p.area(f))}));
+const nat=p(topo.mesh(us,us.objects.states,(a,b)=>a===b));
+fs.writeFileSync('/tmp/gen/states.json',JSON.stringify(out));
+console.log(out.length, JSON.stringify(out).length, out.map(o=>o.n+':'+o.a).join(' '));

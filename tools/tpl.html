@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where's Ohio</title>
+<meta name="claude:search" content="An interactive map game for learning the 50 US states: their names, where they sit, capitals and neighbours. Explore the map freely, or practise with Where is it?, where you point at a named state and get hot and cold hints with arrows, and missed states come back sooner. Rainbow jigsaw-puzzle look on an ocean-blue background, with zoom and drag. Name it lights up a state and you pick its name from four choices. Beat the clock gives 60 seconds to find as many states as possible, with a challenge to copy for friends. Geography quiz, US states map trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning toy, playful but exact
+   IDEA a painted wooden jigsaw of the US: each state is a piece, the chosen one lifts out
+   PICTURE the full US map, large, every state tappable, the chosen one lifts off the page
+   COLOUR ocean blue table, a rainbow flowing west (red) to east (violet), every piece its own shade; unseen pieces sit dimmed, seen ones light up
+   TYPE Fredoka throughout; home = big title + whole puzzle map, mode tiles as painted pieces below
+   LAYOUT title on top, map left, card on the right; on phones title, map, card */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);overflow-x:clip;transition:background .3s}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,16px) 40px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-bottom:18px}
+h1{margin:0;font:var(--fhw) clamp(34px,5vw,52px)/1.05 var(--fh);letter-spacing:-.01em}
+h1 small{display:block;font:400 16px/1.4 var(--fb);letter-spacing:0;opacity:.85;margin-top:6px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+.mapbox{position:relative}
+svg#map{--plane:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-45 16 16)'%3E%3Cpath d='M16 2C17.5 2 18 4 18 6V12L29 18V21L18 18V25L22 28V30L16 28.5L10 30V28L14 25V18L3 21V18L14 12V6C14 4 14.5 2 16 2Z' fill='white' stroke='%231a1a1a' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") 6 6,pointer;display:block;width:100%;height:auto;direction:ltr;touch-action:none;cursor:var(--plane)}
+svg#map.drag{cursor:grabbing}
+#map path.st{vector-effect:non-scaling-stroke;stroke:var(--edge);stroke-width:var(--ew);stroke-linejoin:round;cursor:var(--plane);transform-box:fill-box;transform-origin:center;transition:transform .25s cubic-bezier(.3,1.6,.5,1),fill .2s}
+#map path.st.h{transform:scale(1.035);filter:brightness(1.07)}
+#map path.st.s{transform:scale(1.07)}
+#map path.st.s.h{filter:none}
+#map .hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:var(--plane)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);color:#1a1a1a;border:2px solid #1a1a1a;box-shadow:3px 3px 0 #1a1a1a;font:700 15px/1.2 var(--fe);padding:4px 10px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-170%);opacity:0;transition:opacity .12s;z-index:2}
+.tip small{font-weight:500;opacity:.7;margin-inline-start:6px}
+#ghost{pointer-events:none;transform-box:fill-box;transform-origin:center}
+.card{background:var(--panel);color:var(--pink);border:var(--pb);border-radius:var(--r);box-shadow:var(--psh);padding:20px 20px 22px;min-height:0;position:relative}
+.card .he{font:var(--fhw) clamp(34px,4vw,46px)/1.05 var(--fh);white-space:nowrap;overflow:hidden;margin:4px 0 2px;color:var(--ptitle)}
+.card .en{font:900 20px/1.2 var(--fe);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.code{font:900 13px var(--fe);border:2px solid currentColor;border-radius:5px;padding:1px 6px}
+dl{margin:16px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px}
+dt{opacity:.75}
+dd{margin:0;font-weight:700}
+.chip:focus-visible{outline:3px solid var(--k3);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid currentColor;background:transparent;border-radius:999px;padding:4px 11px;min-height:36px;font-size:14px;font-weight:700}
+.chip:hover{background:var(--pink);color:var(--panel)}
+.empty p{margin:6px 0 0;font-size:17px}
+#map.quiz path.st{fill:#f3ead6}
+#map.quiz path.st.ok{fill:#3bb273}
+#map.quiz path.st.reg{fill:#f7c873}
+#map.quiz path.st.heat{fill:var(--h)}
+#map.quiz path.st.bad{fill:#2b2b2b}
+#map.quiz path.st.good{fill:#3bb273;transform:scale(1.12)}
+#map.quiz path.st.tgt{fill:var(--c);animation:blink .45s 6 alternate}
+@keyframes blink{to{fill:#fff}}
+.qcard .ask{font:700 22px var(--fh);opacity:.7}
+.qcard .he{font-size:clamp(36px,4.2vw,50px)}
+.qcard .en{opacity:.75}
+.fb{margin-top:16px;min-height:52px;font-size:18px;font-weight:700;line-height:1.35}
+.fb.good{color:#1d8a4e}
+.fb.bad{color:#c2362f}
+.fb .temp{display:inline-block;padding:1px 10px;border-radius:999px;border:2px solid #1a1a1a;color:#1a1a1a;margin-inline-end:6px;background:var(--h)}
+.lnk[hidden]{display:none}
+#qmarks{pointer-events:none}
+#qmarks text{font:700 15px var(--fe);fill:#1a1a1a;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+#qmarks .ar{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#qmarks .ar1{stroke:#1a1a1a;stroke-width:9}
+#qmarks .ar2{stroke:var(--h);stroke-width:4.5}
+#qmarks g{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{opacity:0;transform:scale(.6)}}
+#qmarks g{transform-box:fill-box;transform-origin:center}
+#map.quiz path.st.ask{fill:#fcbf49;stroke-width:2.6;animation:breathe .9s ease-in-out infinite alternate}
+@keyframes breathe{from{transform:scale(1)}to{transform:scale(var(--pz,1.2))}}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.opt{min-height:56px;padding:8px 10px;border:3px solid #1a1a1a;border-radius:14px;background:#fff;color:#1a1a1a;font:700 17px/1.15 var(--fh);box-shadow:4px 4px 0 #1a1a1a;transition:transform .12s,box-shadow .12s}
+.opt:not([disabled]):hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 #1a1a1a;background:#fff3d6}
+.opt:focus-visible{outline:3px solid var(--k3);outline-offset:2px}
+.opt.right{background:#3bb273;color:#fff}
+.opt.wrong{background:#f2b8bd;color:#7a1d25;text-decoration:line-through;box-shadow:none;transform:translate(3px,3px)}
+.opt[disabled]{cursor:default}
+#map.quiz path.st.miss{fill:#e63946}
+.clockrow{display:flex;align-items:center;gap:12px;margin-top:14px}
+.tbar{flex:1;height:14px;border:3px solid #1a1a1a;border-radius:999px;overflow:hidden;background:#fff}
+.tbar i{display:block;height:100%;background:#3bb273}
+.tbar i.low{background:#e63946}
+.secs{font:700 22px var(--fh);min-width:2.2em;text-align:end;font-variant-numeric:tabular-nums}
+.score{font:700 clamp(64px,8vw,96px)/1 var(--fh)}
+.best{font-size:16px;opacity:.75;margin-top:6px}
+.copied{font-size:14px;margin-top:8px;color:#1d8a4e;font-weight:700}
+.sharebox{width:100%;margin-top:10px;font:15px/1.4 var(--fb);padding:8px;border:2px solid #1a1a1a;border-radius:10px;resize:none}
+.side{display:flex;flex-direction:column;gap:22px;order:2}
+.tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.dice{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:8px 20px 8px 16px;border:3px solid #1a1a1a;border-radius:16px;background:var(--k1);color:#1a1a1a;font:700 18px var(--fh);box-shadow:5px 5px 0 #1a1a1a;transition:transform .15s,box-shadow .15s}
+.dice:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 #1a1a1a}
+.dice:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #1a1a1a}
+.dice svg{width:30px;height:30px;fill:#fff;stroke:#1a1a1a;stroke-width:3}
+.dice svg circle{fill:#1a1a1a;stroke:none}
+.dice:active svg{transform:rotate(90deg)}
+.lnk{background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:15px;min-height:44px;padding:0 4px;opacity:.85}
+.lnk[hidden]{display:none}
+.dice:focus-visible,.lnk:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.prog{margin-top:18px;padding-top:16px;border-top:2px dashed color-mix(in srgb,var(--pink) 35%,transparent)}
+.bar{height:10px;border-radius:5px;background:color-mix(in srgb,var(--pink) 18%,transparent);overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;background:var(--barc);transition:width .4s}
+.btn{min-height:44px;padding:8px 16px;border:2px solid var(--pink);background:var(--pink);color:var(--panel);border-radius:var(--r);font-weight:700}
+.btn.ghost{background:transparent;color:var(--pink)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.note{margin-top:14px;font-size:14px;opacity:.85}
+/* puzzle look, colours come from the chosen palette */
+body{--fh:'Fredoka',sans-serif;--fhw:700;--fb:'Fredoka',sans-serif;--fe:'Fredoka',sans-serif;--r:16px;--edge:#1a1a1a;--ew:1.8;--sel:#fff;--selEdge:#1a1a1a;--selInk:#1a1a1a;--panel:#fff8ec;--pink:#1a1a1a;--ptitle:#1a1a1a;--pb:3px solid #1a1a1a;--psh:7px 7px 0 #1a1a1a;--barc:var(--k1);--cofill:color-mix(in srgb,var(--k0) 68%,#fff);--cov:var(--k0);--coink:#1a1a1a}
+body{--bg:#0d4a6b;--ink:#fff;--k0:#f2643f;--k1:#f5b700;--k2:#14a38b;--k3:#5c7fe6;--un:78%}
+.pz path[style]{fill:color-mix(in oklab,var(--c) var(--un),#fff)}.pz path[style].v{fill:var(--c)}
+#map path.st.s{fill:#fff;stroke-width:2.6}
+#ghost{fill:#1a1a1a;transform:translate(5px,6px) scale(1.07)}
+.screen[hidden]{display:none}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 16px;border:2px solid var(--ink);border-radius:999px;background:transparent;font-weight:700;font-size:15px}
+.back:hover{background:var(--ink);color:var(--bg)}
+.back:focus-visible,.mode:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(16px,3vw,40px);align-items:center;margin-bottom:clamp(20px,3vw,36px)}
+.big{font:700 clamp(52px,8vw,96px)/.95 var(--fh);margin:0;letter-spacing:-.02em}
+.hero p{font-size:18px;margin:14px 0 18px;max-width:30em}
+#mini{display:block;width:100%;height:auto;direction:ltr;filter:drop-shadow(6px 7px 0 #062a3d)}
+#mini path{stroke:#1a1a1a;stroke-width:1.6;stroke-linejoin:round}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.mode{position:relative;text-align:start;display:flex;flex-direction:column;gap:6px;padding:18px 18px 20px;border:3px solid #1a1a1a;border-radius:18px;background:var(--c);color:#1a1a1a;box-shadow:6px 6px 0 #1a1a1a;transition:transform .15s,box-shadow .15s}
+.mode:not([disabled]):hover{transform:translate(-3px,-3px);box-shadow:9px 9px 0 #1a1a1a}
+.mode[disabled]{cursor:default;background:color-mix(in srgb,var(--c) 50%,#fff);box-shadow:6px 6px 0 #062a3d}
+.mode svg{width:46px;height:46px;fill:none;stroke:#1a1a1a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.mode b{font:700 24px/1.1 var(--fh)}
+.mode span{font-size:15px;line-height:1.4}
+.mode em{position:absolute;top:14px;inset-inline-end:14px;font:700 13px var(--fb);font-style:normal;background:#1a1a1a;color:#fff;border-radius:999px;padding:3px 10px}
+.mode.go em{background:#fff;color:#1a1a1a;border:2px solid #1a1a1a}
+@media(max-width:900px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}.modes{gap:14px}.mode{padding:14px}.mode b{font-size:20px}.mode span{font-size:14px}}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}.card{min-height:0}.side{order:2}#where .side,#name .side,#clock .side,#all .side,#puz .side{order:0;gap:12px}.qcard{padding:14px 18px}.qcard .he{font-size:40px}.fb{min-height:0;margin-top:8px}}
+@media(prefers-reduced-motion:reduce){#map.quiz path.st.ask{animation:none}#qmarks g{animation:none}#map.quiz path.st.tgt{animation:none}#map.quiz path.st.good{transform:none}#map path.st.h{transform:none}.mode{transition:none}#map path.st,.bar i,body{transition:none}#map path.st.s{transform:none}}
+#map.quiz path.st.got{fill:var(--c)}
+#map.quiz path.st.gone{fill:#f4a6b0}
+.typein{width:100%;margin-top:14px;font:700 26px var(--fh);color:#1a1a1a;background:#fff;border:3px solid #1a1a1a;border-radius:14px;padding:10px 14px;box-shadow:4px 4px 0 #1a1a1a;outline:none}
+.typein:focus{box-shadow:4px 4px 0 var(--k3)}
+.typein.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#amarks text{font:700 15px var(--fe);fill:#1a1a1a;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+#amarks g{animation:pop .35s cubic-bezier(.3,1.6,.5,1);transform-box:fill-box;transform-origin:center;transition:opacity .4s}
+.piece{display:block;margin:14px auto 4px;width:100%;height:170px;touch-action:none;cursor:grab;overflow:visible}
+.piece path{fill:var(--c);stroke:#1a1a1a;stroke-width:2.4;vector-effect:non-scaling-stroke;stroke-linejoin:round;filter:drop-shadow(4px 5px 0 rgba(0,0,0,.35))}
+.piece.lift{opacity:.25}
+.piece.shake{animation:shake .3s}
+#drag{position:fixed;pointer-events:none;z-index:50;overflow:visible;display:none}
+#drag path{fill:var(--c);stroke:#1a1a1a;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;filter:drop-shadow(6px 8px 0 rgba(0,0,0,.3))}
+#drag.back{transition:left .3s,top .3s,opacity .3s;opacity:0}
+@media(max-width:820px){.piece{height:100px;margin-top:6px}}
+.grabhint{text-align:center;font-size:14px;opacity:.6}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<section class="screen wrap" id="home">
+<div class="hero">
+<div>
+<h1 class="big">Where's Ohio?</h1>
+<p>50 states. Where is each one?</p>
+</div>
+<svg id="mini" class="pz" viewBox="-34 -4 1043 636" aria-hidden="true"><g id="minis"></g></svg>
+</div>
+<div class="modes">
+<button class="mode go" data-mode="explore" style="--c:var(--k1)"><em>Open</em><svg viewBox="0 0 48 48"><circle cx="20" cy="20" r="12"/><path d="M29 29l11 11"/></svg><b>Explore</b><span>Name, capital, neighbours</span></button>
+<button class="mode go" data-mode="name" style="--c:var(--k2)"><em>Open</em><svg viewBox="0 0 48 48"><path d="M10 12h28v20H22l-8 7v-7h-4z"/><path d="M20 19a4 4 0 117 3c-2 1-3 2-3 4M24 29v.5"/></svg><b>Name it</b><span>What is this state called?</span></button>
+<button class="mode go" data-mode="all" style="--c:var(--k0)"><em>Open</em><svg viewBox="0 0 48 48"><path d="M8 38h32M12 34l18-18 5 5-18 18H12z"/><path d="M27 19l5 5"/></svg><b>All 50</b><span>How many can you name?</span></button>
+<button class="mode go" data-mode="where" style="--c:var(--k3)"><em>Open</em><svg viewBox="0 0 48 48"><path d="M24 43s-13-13-13-23a13 13 0 0126 0c0 10-13 23-13 23z"/><circle cx="24" cy="20" r="5"/></svg><b>Where is it?</b><span>Point to it on the map</span></button>
+<button class="mode go" data-mode="puz" style="--c:var(--k1)"><em>Open</em><svg viewBox="0 0 48 48"><path d="M8 14h10a5 5 0 1110 0h10v10a5 5 0 110 10v8H8V34a5 5 0 100-10z"/></svg><b>Neighbour puzzle</b><span>Build the map piece by piece</span></button>
+<button class="mode go" data-mode="clock" style="--c:var(--k2)"><em>Open</em><svg viewBox="0 0 48 48"><circle cx="24" cy="27" r="15"/><path d="M24 27l6-7M20 6h8M24 6v6M37 12l3-3"/></svg><b>Beat the clock</b><span>How many in a minute?</span></button>
+</div>
+</section>
+<section class="screen" id="explore" hidden>
+<div class="wrap">
+<header>
+<h1>Explore</h1>
+<button class="back" data-mode="home">← Home</button>
+</header>
+<div class="main">
+<div class="side">
+<aside class="card" id="card" aria-live="polite"></aside>
+<div class="tools"><button class="dice" id="rnd"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="8"/><circle cx="17" cy="17" r="3"/><circle cx="31" cy="31" r="3"/><circle cx="24" cy="24" r="3"/><circle cx="31" cy="17" r="3"/><circle cx="17" cy="31" r="3"/></svg>Random state</button><button class="lnk" id="reset">Reset colours</button></div>
+</div>
+<div id="eslot"><div class="mapbox" id="mapbox">
+<svg id="map" class="pz" viewBox="-34 -4 1043 636" role="img" aria-label="Map of the United States">
+<defs><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="5" height="5" fill="#fff"/><circle cx="2.5" cy="2.5" r="1.5" fill="#ff3d9a"/></pattern></defs>
+<path id="ghost" d=""/>
+<g id="hits"></g>
+<g id="states"></g>
+<g id="qmarks"></g><g id="amarks"></g>
+</svg>
+<div class="tip" id="tip"></div>
+</div></div>
+</div>
+</div>
+</section>
+<section class="screen" id="where" hidden>
+<div class="wrap">
+<header>
+<h1>Where is it?</h1>
+<button class="back" data-mode="home">← Home</button>
+</header>
+<div class="main">
+<div class="side">
+<aside class="card qcard" id="qcard" aria-live="polite"></aside>
+<div class="tools"><button class="dice" id="qnext">Skip</button><button class="lnk" id="qhint">Hint: region</button><button class="lnk" id="qreset">Start over</button></div>
+</div>
+<div id="qslot"></div>
+</div>
+</div>
+</section>
+<section class="screen" id="name" hidden>
+<div class="wrap">
+<header>
+<h1>Name it</h1>
+<button class="back" data-mode="home">← Home</button>
+</header>
+<div class="main">
+<div class="side">
+<aside class="card qcard" id="ncard" aria-live="polite"></aside>
+<div class="tools"><button class="dice" id="nnext">Skip</button><button class="lnk" id="nreset">Start over</button></div>
+</div>
+<div id="nslot"></div>
+</div>
+</div>
+</section>
+<section class="screen" id="all" hidden>
+<div class="wrap">
+<header>
+<h1>All 50</h1>
+<button class="back" data-mode="home">← Home</button>
+</header>
+<div class="main">
+<div class="side">
+<aside class="card qcard" id="acard"><div class="ask" id="ahead">Type a state</div><input class="typein" id="ain" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="State name"></aside>
+<div class="tools"><button class="dice" id="agive">Give up</button><button class="lnk" id="areset">Start over</button></div>
+</div>
+<div id="aslot"></div>
+</div>
+</div>
+</section>
+<section class="screen" id="puz" hidden>
+<div class="wrap">
+<header>
+<h1>Neighbour puzzle</h1>
+<button class="back" data-mode="home">← Home</button>
+</header>
+<div class="main">
+<div class="side">
+<aside class="card qcard" id="pcard"></aside>
+<div class="tools"><button class="dice" id="pskip">Skip</button><button class="lnk" id="preset">Start over</button></div>
+</div>
+<div id="pslot"></div>
+</div>
+</div>
+</section>
+<svg id="drag" aria-hidden="true"><path/></svg>
+<section class="screen" id="clock" hidden>
+<div class="wrap">
+<header>
+<h1>Beat the clock</h1>
+<button class="back" data-mode="home">← Home</button>
+</header>
+<div class="main">
+<div class="side">
+<aside class="card qcard" id="ccard" aria-live="polite"></aside>
+<div class="tools"><button class="dice" id="cgo">Start</button></div>
+</div>
+<div id="cslot"></div>
+</div>
+</div>
+</section>
+<script>
+{
+const S=__DATA__;
+// name: [Hebrew, postal, capital, region]
+const I={Alabama:['אלבמה','AL','Montgomery','S'],Alaska:['אלסקה','AK','Juneau','W'],Arizona:['אריזונה','AZ','Phoenix','W'],Arkansas:['ארקנסו','AR','Little Rock','S'],California:['קליפורניה','CA','Sacramento','W'],Colorado:['קולורדו','CO','Denver','W'],Connecticut:['קונטיקט','CT','Hartford','NE'],Delaware:['דלאוור','DE','Dover','S'],Florida:['פלורידה','FL','Tallahassee','S'],Georgia:['ג׳ורג׳יה','GA','Atlanta','S'],Hawaii:['הוואי','HI','Honolulu','W'],Idaho:['איידהו','ID','Boise','W'],Illinois:['אילינוי','IL','Springfield','MW'],Indiana:['אינדיאנה','IN','Indianapolis','MW'],Iowa:['איווה','IA','Des Moines','MW'],Kansas:['קנזס','KS','Topeka','MW'],Kentucky:['קנטקי','KY','Frankfort','S'],Louisiana:['לואיזיאנה','LA','Baton Rouge','S'],Maine:['מיין','ME','Augusta','NE'],Maryland:['מרילנד','MD','Annapolis','S'],Massachusetts:['מסצ׳וסטס','MA','Boston','NE'],Michigan:['מישיגן','MI','Lansing','MW'],Minnesota:['מינסוטה','MN','Saint Paul','MW'],Mississippi:['מיסיסיפי','MS','Jackson','S'],Missouri:['מיזורי','MO','Jefferson City','MW'],Montana:['מונטנה','MT','Helena','W'],Nebraska:['נברסקה','NE','Lincoln','MW'],Nevada:['נבדה','NV','Carson City','W'],'New Hampshire':['ניו המפשייר','NH','Concord','NE'],'New Jersey':['ניו ג׳רזי','NJ','Trenton','NE'],'New Mexico':['ניו מקסיקו','NM','Santa Fe','W'],'New York':['ניו יורק','NY','Albany','NE'],'North Carolina':['קרוליינה הצפונית','NC','Raleigh','S'],'North Dakota':['דקוטה הצפונית','ND','Bismarck','MW'],Ohio:['אוהיו','OH','Columbus','MW'],Oklahoma:['אוקלהומה','OK','Oklahoma City','S'],Oregon:['אורגון','OR','Salem','W'],Pennsylvania:['פנסילבניה','PA','Harrisburg','NE'],'Rhode Island':['רוד איילנד','RI','Providence','NE'],'South Carolina':['קרוליינה הדרומית','SC','Columbia','S'],'South Dakota':['דקוטה הדרומית','SD','Pierre','MW'],Tennessee:['טנסי','TN','Nashville','S'],Texas:['טקסס','TX','Austin','S'],Utah:['יוטה','UT','Salt Lake City','W'],Vermont:['ורמונט','VT','Montpelier','NE'],Virginia:['וירג׳יניה','VA','Richmond','S'],Washington:['וושינגטון','WA','Olympia','W'],'West Virginia':['וירג׳יניה המערבית','WV','Charleston','S'],Wisconsin:['ויסקונסין','WI','Madison','MW'],Wyoming:['ויומינג','WY','Cheyenne','W']};
+const R={NE:'Northeast',MW:'Midwest',S:'South',W:'West'};
+// small states get a wide invisible edge under the map, so a near miss in the sea still counts
+
+const byId={};S.forEach(s=>byId[s.id]=s);
+const $=q=>document.querySelector(q);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let seen=new Set(store.get('ohio.seen',[]));
+let sel=null;
+// rainbow that flows across the map: states ranked west to east, red to violet, each its own shade
+const col={};[...S].sort((a,b)=>a.c[0]-b.c[0]).forEach((s,i,arr)=>col[s.id]=`oklch(0.72 0.18 ${(20+i/(arr.length-1)*290).toFixed(1)})`);
+const g=$('#states');
+g.innerHTML=S.map(s=>`<path class="st" style="--c:${col[s.id]}" id="s${s.id}" data-id="${s.id}" d="${s.d}"><title>${s.n}</title></path>`).join('');
+$('#hits').innerHTML=S.filter(s=>s.a<1300).map(s=>`<path class="hit" data-id="${s.id}" d="${s.d}"/>`).join('');
+function paint(){
+  S.forEach(s=>{const v=seen.has(s.id),on=sel===s.id;const p=$('#s'+s.id);p.classList.toggle('v',v);p.classList.toggle('s',on);});
+  const gh=$('#ghost');
+  if(sel){const s=byId[sel];const p=$('#s'+sel);g.appendChild(p);gh.setAttribute('d',s.d);
+    }
+  else{gh.setAttribute('d','')}
+  card();
+}
+// long names (Massachusetts, North Carolina) stay on one line: shrink the title until it fits the card
+function fit(){document.querySelectorAll('.card .he').forEach(el=>{el.style.fontSize='';let s=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth+1&&s>18){s-=1;el.style.fontSize=s+'px'}})}
+window.addEventListener('resize',fit);
+function card(){
+  $('#reset').hidden=!seen.size;
+  if(!sel){$('#card').innerHTML=`<div class="empty"><div class="he">Pick a state</div></div>`;bind();return}
+  const s=byId[sel],i=I[s.n];
+  const nb=s.nb.map(id=>byId[id]).sort((a,b)=>a.n.localeCompare(b.n)).map(t=>`<button class="chip" data-go="${t.id}">${t.n}</button>`).join('');
+  $('#card').innerHTML=`<div class="he">${s.n}</div><div class="en"><span class="code">${i[1]}</span></div>
+  <dl><dt>Capital</dt><dd>${i[2]}</dd><dt>Region</dt><dd>${R[i[3]]}</dd><dt>Neighbours</dt><dd>${nb?`<div class="chips">${nb}</div>`:(s.n==='Alaska'?'None. Only Canada':'None. Islands in the Pacific')}</dd></dl>`;
+  bind();fit();
+}
+function bind(){
+  $('#card').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>pick(b.dataset.go));
+}
+$('#rnd').onclick=()=>{let left=S.filter(s=>!seen.has(s.id)&&s.id!==sel);if(!left.length)left=S.filter(s=>s.id!==sel);pick(left[Math.floor(Math.random()*left.length)].id)};
+$('#reset').onclick=()=>{seen.clear();store.set('ohio.seen',[]);sel=null;paint()};
+function pick(id,fromMap){sel=id;seen.add(id);store.set('ohio.seen',[...seen]);if(!fromMap&&Z.z>1.05){const c=byId[id].c;Z.cx=c[0];Z.cy=c[1];setVB()}paint()}
+$('#map').addEventListener('click',e=>{if(Z.moved)return;const t=e.target.closest('[data-id]');if(!t)return;if(svg.classList.contains('naming')||svg.classList.contains('puzzle')){if(svg.classList.contains('puzzle')&&$('#s'+t.dataset.id).classList.contains('got'))alabel(t.dataset.id);return}if(svg.classList.contains('typing')){const p=$('#s'+t.dataset.id);if(p.classList.contains('got')||p.classList.contains('gone'))alabel(t.dataset.id);return}if(svg.classList.contains('clock')){canswer(t.dataset.id);return}if(svg.classList.contains('quiz'))answer(t.dataset.id);else pick(t.dataset.id,true)});
+// hover: the piece under the mouse lifts a little (stays under the chosen one)
+let hov=null;
+$('#map').addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||Z.moved&&svg.classList.contains('drag'))return;const t=e.target.closest('path.st');if(!t||t===hov)return;if(hov)hov.classList.remove('h');hov=t;if(!t.classList.contains('s')){const s=sel&&$('#s'+sel);s?g.insertBefore(t,s):g.appendChild(t);t.classList.add('h')}});
+$('#map').addEventListener('pointerleave',()=>{if(hov)hov.classList.remove('h');hov=null;tip.style.opacity=0});
+// hover name: a small tag follows the mouse (mouse only; on touch the card says it)
+const tip=$('#tip'),box=$('#mapbox');
+$('#map').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||svg.classList.contains('drag')){tip.style.opacity=0;return}const t=e.target.closest('[data-id]');if(!t){tip.style.opacity=0;return}
+  // in the quiz, names show only on states you already found or tapped, so the answer is never given away
+  if(svg.classList.contains('quiz')){const p=$('#s'+t.dataset.id);if(!(p.classList.contains('ok')||p.classList.contains('got')||p.classList.contains('gone')||p.classList.contains('heat')||(done&&t.dataset.id===cur))){tip.style.opacity=0;return}}const r=box.getBoundingClientRect(),s=byId[t.dataset.id];tip.textContent=s.n;tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.style.opacity=1});
+
+// zoom & pan by changing the viewBox; base view is the whole map
+const B={x:-34,y:-4,w:1043,h:636},Z={z:1,cx:B.x+B.w/2,cy:B.y+B.h/2,moved:false};
+const svg=$('#map');
+function setVB(){Z.z=Math.min(8,Math.max(1,Z.z));const w=B.w/Z.z,h=B.h/Z.z;Z.cx=Math.min(B.x+B.w-w/2,Math.max(B.x+w/2,Z.cx));Z.cy=Math.min(B.y+B.h-h/2,Math.max(B.y+h/2,Z.cy));svg.setAttribute('viewBox',`${Z.cx-w/2} ${Z.cy-h/2} ${w} ${h}`);$('#ghost').style.transform=`translate(${5/Z.z}px,${6/Z.z}px) scale(1.07)`}
+function toMap(px,py){const r=svg.getBoundingClientRect(),w=B.w/Z.z,h=B.h/Z.z;return[Z.cx-w/2+(px-r.left)/r.width*w,Z.cy-h/2+(py-r.top)/r.height*h]}
+function zoomAt(nz,px,py){const[mx,my]=toMap(px,py);const r=svg.getBoundingClientRect();nz=Math.min(8,Math.max(1,nz));const w=B.w/nz,h=B.h/nz;Z.cx=mx-((px-r.left)/r.width-.5)*w;Z.cy=my-((py-r.top)/r.height-.5)*h;Z.z=nz;setVB()}
+function zoomMid(nz){Z.z=nz;setVB()}
+svg.addEventListener('dblclick',e=>{e.preventDefault();Z.z=1;setVB()});
+svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Z.z*Math.exp(-e.deltaY*0.0018),e.clientX,e.clientY)},{passive:false});
+const P=new Map();let start=null;
+svg.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});Z.moved=false;start={x:e.clientX,y:e.clientY,cx:Z.cx,cy:Z.cy,z:Z.z,d:P.size===2?dist():0};if(P.size===2){const m=mid();start.mx=m.x;start.my=m.y}});
+function dist(){const[a,b]=[...P.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
+function mid(){const[a,b]=[...P.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
+svg.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!start)return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});const r=svg.getBoundingClientRect();
+  if(P.size===2&&start.d){const m=mid();Z.moved=true;Z.cx=start.cx;Z.cy=start.cy;Z.z=start.z;zoomAt(start.z*dist()/start.d,m.x,m.y);return}
+  const dx=e.clientX-start.x,dy=e.clientY-start.y;if(!Z.moved&&Math.hypot(dx,dy)<6)return;
+  if(!Z.moved){Z.moved=true;svg.setPointerCapture(e.pointerId);svg.classList.add('drag')}
+  Z.cx=start.cx-dx/r.width*B.w/Z.z;Z.cy=start.cy-dy/r.height*B.h/Z.z;setVB();if(hov){hov.classList.remove('h');hov=null}});
+function up(e){P.delete(e.pointerId);svg.classList.remove('drag');if(P.size===1){const[a]=[...P.values()];start={x:a.x,y:a.y,cx:Z.cx,cy:Z.cy,z:Z.z,d:0};Z.moved=true}else if(!P.size){start=null;setTimeout(()=>Z.moved=false,0)}}
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+
+
+// ---- "where is it?" practice: Leitner boxes counted in questions; a miss sends a state back to box 0
+// hot & cold: how far the wrong tap is from the answer on this map (so Alaska and Hawaii match what you see)
+const HEAT=[['On fire!','#e63946'],['Hot','#f77f00'],['Warm','#fcbf49'],['Cold','#8ecae6'],['Freezing','#5b8fd1']];
+function km(a,b){const r=Math.PI/180,[x1,y1]=a.g,[x2,y2]=b.g;const h=Math.sin((y2-y1)*r/2)**2+Math.cos(y1*r)*Math.cos(y2*r)*Math.sin((x2-x1)*r/2)**2;return 12742*Math.asin(Math.sqrt(h))}
+function heatOf(id){const t=byId[cur],s=byId[id];if(t.nb.includes(id))return 0;const d=Math.hypot(s.c[0]-t.c[0],s.c[1]-t.c[1]);return d<130?1:d<260?2:d<480?3:4}
+// arrows point to where the answer is drawn on this map (Alaska and Hawaii sit in their boxes, not at their real spot)
+function ang(id){const s=byId[id],t=byId[cur];return Math.atan2(t.c[1]-s.c[1],t.c[0]-s.c[0])}
+function mark(id,h){const s=byId[id],[x,y]=s.c,a=ang(id),cx=Math.cos(a),cy=Math.sin(a);
+  const x1=x+cx*24,y1=y+cy*24,x2=x+cx*95,y2=y+cy*95,hx=(px,py)=>`${(x2+px).toFixed(1)},${(y2+py).toFixed(1)}`;
+  const head=`M${hx(-cx*17-cy*12,-cy*17+cx*12)}L${hx(0,0)}L${hx(-cx*17+cy*12,-cy*17-cx*12)}`;
+  const arrow=h===0?'':`<path class="ar ar1" d="M${x1},${y1}L${x2},${y2}${head}"/><path class="ar ar2" d="M${x1},${y1}L${x2},${y2}${head}"/>`;
+  $('#qmarks').insertAdjacentHTML('beforeend',`<g style="--h:${HEAT[h][1]}">${arrow}<text x="${x}" y="${y+5}" text-anchor="middle">${s.n}</text></g>`)}
+function way(id){const s=byId[id],t=byId[cur];const dx=(t.g[0]-s.g[0])*Math.cos((s.g[1]+t.g[1])/2*Math.PI/180),dy=t.g[1]-s.g[1];const a=Math.atan2(dy,dx)*180/Math.PI;
+  const W=['east','north-east','north','north-west','west','south-west','south','south-east'];return W[((Math.round(a/45)%8)+8)%8]}
+const GAP=[2,4,8,16,32,64];
+// a round = all 50 states. A right answer = done for this round; a skipped state (answer shown) comes back a few questions later.
+// Across rounds, Leitner boxes put the weakest states first.
+const ALL=S.map(s=>s.id);
+let Q=store.get('ohio.q',null);if(!Q||!Q.b)Q={t:0,b:{},d:{}};if(!Array.isArray(Q.r))Q.r=[...ALL];
+let cur=null,miss=0,hint=false,done=false,end=false,timer=null,fb={c:'',m:''};
+const qsave=()=>store.set('ohio.q',Q);
+function qnew(){clearTimeout(timer);end=false;if(!Q.r.length)Q.r=[...ALL];Q.t++;
+  const left=S.filter(s=>Q.r.includes(s.id));const others=left.filter(s=>s.id!==cur);const cand=others.length?others:left;
+  const due=cand.filter(s=>(Q.d[s.id]??0)<=Q.t);
+  let pool=due.length?due:[...cand].sort((a,b)=>(Q.d[a.id]??0)-(Q.d[b.id]??0)).slice(0,3);
+  const lo=Math.min(...pool.map(s=>Q.b[s.id]??-1));pool=pool.filter(s=>(Q.b[s.id]??-1)===lo);
+  document.querySelectorAll('#map path.heat,#map path.reg').forEach(p=>p.classList.remove('heat','reg'));$('#qmarks').innerHTML='';cur=pool[Math.floor(Math.random()*pool.length)].id;miss=0;hint=false;done=false;fb={c:'',m:''};qsave();qpaint()}
+function qpaint(){
+  svg.classList.toggle('win',end);
+  S.forEach(s=>{const p=$('#s'+s.id);p.classList.toggle('ok',!Q.r.includes(s.id));p.classList.remove('s')});
+  $('#ghost').setAttribute('d','');
+  if(end){$('#qcard').innerHTML=`<div class="ask">Round complete</div><div class="he">All 50!</div>`;fit();$('#qnext').textContent='New round';$('#qhint').hidden=true;$('#qreset').hidden=true;return}
+  const s=byId[cur];
+  $('#qcard').innerHTML=`<div class="ask">Where is</div><div class="he">${s.n}?</div><div class="fb ${fb.c}">${fb.m}</div>`;fit();
+  $('#qnext').textContent=done?'Next':'Skip';$('#qhint').hidden=done||hint;
+  $('#qreset').hidden=Q.r.length===ALL.length&&!Object.keys(Q.b).length;
+}
+function flash(id,cls,ms){const p=$('#s'+id);g.appendChild(p);p.classList.add(cls);setTimeout(()=>p.classList.remove(cls),ms)}
+function reveal(){done=true;Q.b[cur]=0;Q.d[cur]=Q.t+GAP[0];qsave();const c=byId[cur].c;if(Z.z>1.05){Z.cx=c[0];Z.cy=c[1];setVB()}flash(cur,'tgt',2800);fb={c:'',m:''};qpaint()}
+function answer(id){if(!cur||end)return;
+  if(done){if(id===cur)qnew();return}
+  if(id===cur){done=true;
+    // any right answer turns the state green and finishes it for this round; a state that needed tries or a hint
+    // drops to box 0, so it comes up early in the next round
+    if(!miss&&!hint){const b=Math.min(5,(Q.b[cur]??-1)+1);Q.b[cur]=b;Q.d[cur]=Q.t+GAP[b]}else{Q.b[cur]=0;Q.d[cur]=0}
+    Q.r=Q.r.filter(x=>x!==cur);
+    fb={c:'good',m:'Correct!'};qsave();flash(cur,'good',700);
+    if(!Q.r.length){end=true;qpaint();return}
+    qpaint();timer=setTimeout(qnew,1100);return}
+  miss++;const h=heatOf(id),p=$('#s'+id);p.style.setProperty('--h',HEAT[h][1]);p.classList.add('heat');g.appendChild(p);
+  const tag=`<span class="temp" style="--h:${HEAT[h][1]}">${HEAT[h][0]}</span>`;mark(id,h);
+  if(miss>=3){reveal();fb.m=tag+fb.m;qpaint();return}
+  fb={c:'',m:tag};qpaint()}
+$('#qnext').onclick=()=>{if(end||done)qnew();else{miss=3;reveal()}};
+$('#qhint').onclick=()=>{hint=true;const r=I[byId[cur].n][3];S.forEach(s=>$('#s'+s.id).classList.toggle('reg',I[s.n][3]===r));qpaint()};
+$('#qreset').onclick=()=>{Q={t:0,b:{},d:{},r:[...ALL]};cur=null;qsave();qnew()};
+
+// ---- "Name it": a state lights up, pick its name from four. Same rounds of 50: right = green and done for the round.
+let NQ=store.get('ohio.n',null);if(!NQ||!NQ.b)NQ={t:0,b:{},d:{},r:[...ALL]};if(!Array.isArray(NQ.r))NQ.r=[...ALL];
+let ncur=null,nmiss=0,ndone=false,nend=false,nopts=[],nwrong=[],ntimer=null;
+const nsave=()=>store.set('ohio.n',NQ);
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function nnew(){clearTimeout(ntimer);nend=false;if(!NQ.r.length)NQ.r=[...ALL];NQ.t++;
+  const left=S.filter(s=>NQ.r.includes(s.id));const others=left.filter(s=>s.id!==ncur);const cand=others.length?others:left;
+  const due=cand.filter(s=>(NQ.d[s.id]??0)<=NQ.t);let pool=due.length?due:[...cand].sort((a,b)=>(NQ.d[a.id]??0)-(NQ.d[b.id]??0)).slice(0,3);
+  const lo=Math.min(...pool.map(s=>NQ.b[s.id]??-1));pool=pool.filter(s=>(NQ.b[s.id]??-1)===lo);
+  ncur=pool[Math.floor(Math.random()*pool.length)].id;nmiss=0;ndone=false;nwrong=[];
+  // distractors: up to two neighbours, then same region, then anywhere, so the choice teaches something
+  const s=byId[ncur],reg=I[s.n][3],pick=new Set([ncur]);
+  shuf([...s.nb]).slice(0,2).forEach(x=>pick.add(x));
+  shuf(S.filter(o=>I[o.n][3]===reg).map(o=>o.id)).forEach(x=>{if(pick.size<4)pick.add(x)});
+  shuf(S.map(o=>o.id)).forEach(x=>{if(pick.size<4)pick.add(x)});
+  nopts=shuf([...pick]);
+  clearMarks();const p=$('#s'+ncur);p.classList.add('ask');g.appendChild(p);
+  // small states pulse bigger so they are easy to spot
+  p.style.setProperty('--pz',(s.a<400?2:s.a<1500?1.5:s.a<5000?1.25:1.12).toFixed(2));
+  if(Z.z>1.05){Z.cx=s.c[0];Z.cy=s.c[1];setVB()}
+  nsave();npaint()}
+function npaint(){
+  S.forEach(s=>$('#s'+s.id).classList.toggle('ok',!NQ.r.includes(s.id)));
+  if(nend){$('#ncard').innerHTML=`<div class="ask">Round complete</div><div class="he">All 50!</div>`;fit();$('#nnext').textContent='New round';$('#nreset').hidden=true;return}
+  $('#ncard').innerHTML=`<div class="ask">What's this state?</div><div class="opts">${nopts.map((id,i)=>`<button class="opt${ndone&&id===ncur?' right':''}${nwrong.includes(id)?' wrong':''}" data-o="${id}"${ndone||nwrong.includes(id)?' disabled':''}>${byId[id].n}</button>`).join('')}</div>`;
+  $('#ncard').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>nanswer(b.dataset.o));
+  $('#nnext').textContent=ndone?'Next':'Skip';$('#nreset').hidden=NQ.r.length===ALL.length&&!Object.keys(NQ.b).length}
+function nanswer(id){if(ndone||nend)return;
+  if(id===ncur){ndone=true;
+    if(!nmiss){const b=Math.min(5,(NQ.b[ncur]??-1)+1);NQ.b[ncur]=b;NQ.d[ncur]=NQ.t+GAP[b]}else{NQ.b[ncur]=0;NQ.d[ncur]=0}
+    NQ.r=NQ.r.filter(x=>x!==ncur);nsave();const p=$('#s'+ncur);p.classList.remove('ask');flash(ncur,'good',700);
+    if(!NQ.r.length){nend=true;npaint();return}
+    npaint();ntimer=setTimeout(nnew,1100);return}
+  // wrong: cross the button out and show on the map where that state really is
+  nmiss++;nwrong.push(id);const w=byId[id],p=$('#s'+id);p.style.setProperty('--h','#f2b8bd');p.classList.add('heat');
+  $('#qmarks').insertAdjacentHTML('beforeend',`<g><text x="${w.c[0]}" y="${w.c[1]+5}" text-anchor="middle">${w.n}</text></g>`);
+  if(nwrong.length>=3)nreveal();else npaint()}
+function nreveal(){ndone=true;NQ.b[ncur]=0;NQ.d[ncur]=NQ.t+GAP[0];nsave();npaint()}
+$('#nnext').onclick=()=>{if(nend||ndone)nnew();else nreveal()};
+$('#nreset').onclick=()=>{NQ={t:0,b:{},d:{},r:[...ALL]};ncur=null;nsave();nnew()};
+document.addEventListener('keydown',e=>{if($('#name').hidden||e.metaKey||e.ctrlKey)return;const k=+e.key;if(k>=1&&k<=4&&nopts[k-1])nanswer(nopts[k-1]);else if(e.key==='Enter'&&(ndone||nend))nnew()});
+function clearMarks(){S.forEach(s=>$('#s'+s.id).classList.remove('ok','bad','good','tgt','heat','reg','ask','got','gone'));$('#qmarks').innerHTML=''}
+
+// ---- "Beat the clock": 60 seconds, every state at most once, a right tap scores and moves on, a wrong tap flashes red and moves on
+const DUR=60;let C={on:false,left:[],cur:null,score:0,end:0,raf:0,over:false,copied:false,text:''};
+const cbest=()=>store.get('ohio.best',0);
+function cpaint(){
+  const card=$('#ccard');
+  if(C.on){const s=byId[C.cur];card.innerHTML=`<div class="ask">Where is</div><div class="he">${s.n}?</div><div class="clockrow"><div class="tbar"><i id="tb"></i></div><div class="secs" id="ts"></div></div>`;fit();cancelAnimationFrame(C.raf);tick();$('#cgo').hidden=true;return}
+  $('#cgo').hidden=false;
+  if(C.over){const b=cbest();card.innerHTML=`<div class="ask">${C.score>=b&&C.score>0?'New best!':'Time\'s up'}</div><div class="score">${C.score}</div><div class="best">Best: ${b}</div>${C.copied?`<div class="copied">Copied. Paste it to a friend.</div>`:''}${C.fallback?`<textarea class="sharebox" rows="3" readonly>${C.text}</textarea>`:''}`;$('#cgo').textContent='Play again';return}
+  card.innerHTML=`<div class="ask">60 seconds</div><div class="score">60</div><div class="best">${cbest()?'Best: '+cbest():'How many can you find?'}</div>`;$('#cgo').textContent='Start'}
+function tick(){if(!C.on)return;const ms=Math.max(0,C.end-performance.now()),sec=Math.ceil(ms/1000);const b=$('#tb'),s=$('#ts');
+  if(b){b.style.width=ms/DUR/10+'%';b.classList.toggle('low',sec<=10)}if(s)s.textContent=sec;
+  if(ms<=0){cstop();return}C.raf=requestAnimationFrame(tick)}
+function cnext(){if(!C.left.length){cstop();return}C.cur=C.left.pop();cpaint()}
+function cstart(){clearMarks();C={on:true,left:shuf([...ALL]),cur:null,score:0,end:performance.now()+DUR*1000,raf:0,over:false,copied:false,fallback:false,text:''};cnext()}
+function cstop(){cancelAnimationFrame(C.raf);C.on=false;C.over=true;if(C.score>cbest())store.set('ohio.best',C.score);
+  C.text=`I found ${C.score} US states in 60 seconds on Where's Ohio? Can you beat me? ${location.href.split('#')[0]}`;cpaint()}
+function canswer(id){if(!C.on)return;
+  if(id===C.cur){C.score++;const p=$('#s'+id);p.classList.add('ok');flash(id,'good',500);cnext()}
+  else{flash(id,'miss',450);cnext()}}
+$('#cgo').onclick=cstart;
+// ---- "All 50": type names from memory; each one lights up in its rainbow colour
+const norm=x=>x.toLowerCase().replace(/[^a-z]/g,'');
+const NM={};S.forEach(s=>NM[norm(s.n)]=s.id);
+function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[m][n]}
+let A=new Set(store.get('ohio.all',[]));let aGone=false;
+const ain=$('#ain');
+function apaint(){S.forEach(s=>{const p=$('#s'+s.id);p.classList.toggle('got',A.has(s.id));p.classList.toggle('gone',aGone&&!A.has(s.id))});
+  const win=A.size===50;$('#ahead').textContent=win?'All 50!':aGone?'Missing ones are pink':'Type a state';ain.hidden=win||aGone;
+  const end=win||aGone;$('#agive').hidden=!end&&!A.size;$('#agive').textContent=end?'New round':'Give up';$('#areset').hidden=end||!A.size}
+function alabel(id){const s=byId[id];const g2=document.createElementNS('http://www.w3.org/2000/svg','g');g2.innerHTML=`<text x="${s.c[0]}" y="${s.c[1]+5}" text-anchor="middle">${s.n}</text>`;$('#amarks').appendChild(g2);setTimeout(()=>{g2.style.opacity=0;setTimeout(()=>g2.remove(),450)},1300)}
+function shake(){ain.classList.remove('shake');void ain.offsetWidth;ain.classList.add('shake')}
+function agot(id){A.add(id);store.set('ohio.all',[...A]);ain.value='';flash(id,'good',500);alabel(id);apaint();if(A.size===50)svg.classList.add('win')}
+function atry(final){const v=norm(ain.value);if(!v)return;const id=NM[v];
+  if(id){if(A.has(id)){flash(id,'good',400);ain.value='';shake()}else agot(id);return}
+  if(!final)return;
+  // forgiving: 1 slip in short names, 2 in 6-9 letters, 3 in 10+; swapped letters count as one slip. The closest state must be clearly closest.
+  const r=S.map(s=>({id:s.id,d:lev(v,norm(s.n)),k:norm(s.n).length})).sort((a,b)=>a.d-b.d);const b0=r[0],b1=r[1];
+  const ok=b0.d<=(b0.k>=10?3:b0.k>=6?2:1)&&b0.d<b1.d;
+  if(!ok){shake();return}if(A.has(b0.id)){flash(b0.id,'good',400);ain.value='';shake()}else agot(b0.id)}
+ain.addEventListener('input',()=>atry(false));
+ain.addEventListener('keydown',e=>{if(e.key==='Enter')atry(true)});
+$('#agive').onclick=()=>{if(aGone||A.size===50)$('#areset').onclick();else{aGone=true;apaint()}};
+$('#areset').onclick=()=>{A.clear();aGone=false;store.set('ohio.all',[]);svg.classList.remove('win');$('#amarks').innerHTML='';apaint();ain.focus()};
+// ---- "Neighbour puzzle": drag the next piece onto its spot; every new piece borders the ones already on the board
+let PZ=new Set(store.get('ohio.p',[]));let pcur=null,pmiss=0;const pskipped=[];
+function pnext(){const placed=[...PZ];
+  let cand=S.filter(s=>!PZ.has(s.id)&&(PZ.size===0||s.nb.some(n=>PZ.has(n))));
+  // islands (Alaska, Hawaii) have no land neighbours, so they join once the lower 48 are in
+  if(!cand.length)cand=S.filter(s=>!PZ.has(s.id));
+  const fresh=cand.filter(s=>!pskipped.includes(s.id));if(fresh.length)cand=fresh;else pskipped.length=0;
+  pcur=cand.length?cand[Math.floor(Math.random()*cand.length)].id:null;pmiss=0;ppaint()}
+function ppaint(){S.forEach(s=>{const p=$('#s'+s.id);p.classList.toggle('got',PZ.has(s.id));p.classList.remove('tgt')});
+  const card=$('#pcard');$('#preset').hidden=!PZ.size;
+  if(!pcur){card.innerHTML=`<div class="ask">Puzzle done</div><div class="he">All 50!</div>`;$('#pskip').textContent='New puzzle';svg.classList.add('win');return}
+  svg.classList.remove('win');$('#pskip').textContent='Skip';
+  const s=byId[pcur],bb=$('#s'+pcur).getBBox(),pad=Math.max(bb.width,bb.height)*.08;
+  card.innerHTML=`<div class="ask">Place</div><div class="he">${s.n}</div><svg class="piece" id="pc" viewBox="${bb.x-pad} ${bb.y-pad} ${bb.width+2*pad} ${bb.height+2*pad}" preserveAspectRatio="xMidYMid meet" style="--c:${col[pcur]}"><path d="${s.d}"/></svg><div class="grabhint">Drag it onto the map</div>`;fit();
+  if(pmiss>=2)$('#s'+pcur).classList.add('tgt');
+  $('#pc').addEventListener('pointerdown',pgrab)}
+function pgrab(e){e.preventDefault();const pc=e.currentTarget,s=byId[pcur],bb=$('#s'+pcur).getBBox();
+  const mr=svg.getBoundingClientRect(),k=mr.width/(B.w/Z.z);// px per map unit at the current zoom
+  // tiny states are scaled up while dragged so a finger can see them
+  const W0=bb.width*k,H0=bb.height*k,up=Math.max(1,34/Math.max(W0,H0)),W=W0*up,H=H0*up;
+  const dr=$('#drag');dr.classList.remove('back');dr.setAttribute('viewBox',`${bb.x} ${bb.y} ${bb.width} ${bb.height}`);dr.style.width=W+'px';dr.style.height=H+'px';dr.style.setProperty('--c',col[pcur]);dr.querySelector('path').setAttribute('d',s.d);dr.style.display='block';dr.style.opacity=1;
+  const pr=pc.getBoundingClientRect();
+  const mv=ev=>{dr.style.left=(ev.clientX-W/2)+'px';dr.style.top=(ev.clientY-H/2)+'px'};mv(e);pc.classList.add('lift');
+  try{pc.setPointerCapture(e.pointerId)}catch(_){}
+  const up2=ev=>{pc.removeEventListener('pointermove',mv);pc.removeEventListener('pointerup',up2);pc.removeEventListener('pointercancel',up2);
+    const [mx,my]=toMap(ev.clientX,ev.clientY);// where the piece's centre landed, in map units
+    const cx=bb.x+bb.width/2,cy=bb.y+bb.height/2,tol=Math.max(28,Math.sqrt(s.a)*.45);
+    const inMap=ev.clientX>=mr.left&&ev.clientX<=mr.right&&ev.clientY>=mr.top&&ev.clientY<=mr.bottom;
+    if(inMap&&Math.hypot(mx-cx,my-cy)<=tol){dr.style.display='none';PZ.add(pcur);store.set('ohio.p',[...PZ]);const id=pcur;ppaint();flash(id,'good',500);alabel(id);pnext()}
+    else{if(inMap)pmiss++;dr.classList.add('back');dr.style.left=(pr.left+pr.width/2-W/2)+'px';dr.style.top=(pr.top+pr.height/2-H/2)+'px';
+      setTimeout(()=>{dr.style.display='none';ppaint();if(inMap){const p2=$('#pc');p2&&p2.classList.add('shake')}},300)}};
+  pc.addEventListener('pointermove',mv);pc.addEventListener('pointerup',up2);pc.addEventListener('pointercancel',up2)}
+$('#pskip').onclick=()=>{if(!pcur){$('#preset').onclick();return}pskipped.push(pcur);pnext()};
+$('#preset').onclick=()=>{PZ.clear();store.set('ohio.p',[]);pskipped.length=0;$('#amarks').innerHTML='';pnext()};
+// no native tooltips: we draw our own
+document.querySelectorAll('#states title').forEach(t=>t.remove());
+$('#minis').innerHTML=S.map(s=>`<path style="--c:${col[s.id]}" id="m${s.id}" d="${s.d}"/>`).join('');
+function home(){S.forEach(s=>$('#m'+s.id).classList.toggle('v',seen.has(s.id)))}
+const SCR=['home','explore','where','name','clock','all','puz'];
+function route(){const h=location.hash.slice(1);const m=SCR.includes(h)?h:'home';SCR.forEach(x=>$('#'+x).hidden=x!==m);if(m==='home')home();else{clearMarks();svg.classList.remove('naming','clock','win','typing','puzzle');$('#amarks').innerHTML='';if(C.on){cancelAnimationFrame(C.raf);C.on=false}if(m==='where'){$('#qslot').appendChild(box);svg.classList.add('quiz');qnew()}else if(m==='name'){$('#nslot').appendChild(box);svg.classList.add('quiz','naming');nnew()}else if(m==='puz'){$('#pslot').appendChild(box);svg.classList.add('quiz','puzzle');pskipped.length=0;pnext()}else if(m==='all'){$('#aslot').appendChild(box);svg.classList.add('quiz','typing');aGone=false;apaint();if(A.size===50)svg.classList.add('win');if(matchMedia('(pointer:fine)').matches)setTimeout(()=>ain.focus(),50)}else if(m==='clock'){$('#cslot').appendChild(box);svg.classList.add('quiz','clock');if(C.on){cancelAnimationFrame(C.raf);C.on=false}C.over=false;cpaint()}else{$('#eslot').appendChild(box);svg.classList.remove('quiz','win');paint()}}window.scrollTo(0,0)}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{const m=b.dataset.mode;if(m==='home'){if(location.hash){history.replaceState(null,'',location.pathname+location.search);}route()}else{location.hash=m}});
+window.addEventListener('hashchange',route);
+route();
+}
+</script>
+</body>
+</html>
